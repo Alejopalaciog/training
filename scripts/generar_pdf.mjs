@@ -1,6 +1,6 @@
 /**
  * Genera el PDF del plan a partir del HTML, via Chromium headless.
- *   node scripts/generar_pdf.mjs [html] [pdf]
+ *   node scripts/generar_pdf.mjs [html] [pdf] [texto_pie_de_pagina]
  * Requiere:  npm i playwright   (y un Chromium local)
  */
 import { chromium } from 'playwright';
@@ -10,6 +10,7 @@ import path from 'node:path';
 const BASE = path.resolve(import.meta.dirname, '..');
 const SRC = process.argv[2] || path.join(BASE, 'plan-maraton.html');
 const OUT = process.argv[3] || path.join(BASE, 'Plan-Maraton-26-Semanas.pdf');
+const FOOTER = process.argv[4] || 'Plan de maratón · 26 semanas · 7 sep 2026 → 7 mar 2027';
 
 // CSS solo para el PDF: tema claro fijo, tablas desplegadas, cortes de pagina limpios
 const PRINT_CSS = `
@@ -37,9 +38,14 @@ a{text-decoration:none}
 function findChromium() {
   const d = '/opt/pw-browsers';
   if (!existsSync(d)) return undefined;
-  const hit = readdirSync(d).find(n => n.startsWith('chromium-'));
-  const p = hit && path.join(d, hit, 'chrome-linux', 'chrome');
-  return p && existsSync(p) ? p : undefined;
+  const hits = readdirSync(d).filter(n => n.startsWith('chromium-'));
+  for (const hit of hits) {
+    for (const sub of ['chrome-linux64', 'chrome-linux']) {
+      const p = path.join(d, hit, sub, 'chrome');
+      if (existsSync(p)) return p;
+    }
+  }
+  return undefined;
 }
 
 const exe = findChromium();
@@ -56,7 +62,7 @@ await page.pdf({
   headerTemplate: '<div></div>',
   footerTemplate: '<div style="width:100%;font-size:7px;color:#8B9793;font-family:sans-serif;'
     + 'padding:0 11mm;display:flex;justify-content:space-between">'
-    + '<span>Plan de maratón · 26 semanas · 7 sep 2026 → 7 mar 2027</span>'
+    + `<span>${FOOTER}</span>`
     + '<span class="pageNumber"></span></div>',
 });
 await browser.close();
